@@ -1,0 +1,92 @@
+# =============================================================================
+# Reglas de grabacion (recording rules) - Andys Motors
+# -----------------------------------------------------------------------------
+# Precalculan cada 15 s las expresiones que usan los dashboards. Ventajas:
+#   - Los paneles consultan una serie ya calculada (mas rapido, menos CPU).
+#   - La logica del negocio (parametros del post-mortem, seccion 4.2) queda en
+#     un solo lugar, versionada y comentada.
+# Convencion de nombres: nivel:metrica:operacion
+# =============================================================================
+
+groups:
+
+  # ---------------------------------------------------------------------------
+  # Niveles de servicio (SLI) - seccion 2.3 del post-mortem
+  # ---------------------------------------------------------------------------
+  - name: andys-sli
+    interval: 15s
+    rules:
+      # Disponibilidad tecnica por plataforma = respuestas no-5xx / totales (%)
+      # SLO >= 99,5 %  |  SLA >= 99,0 %
+      - record: servicio:disponibilidad:ratio_rate5m
+        expr: |
+          100 * (1 - (
+            sum by (servicio) (rate(http_requests_total{status_code=~"5.."}[5m]))
+            /
+            sum by (servicio) (rate(http_requests_total[5m]))
+          ))
+
+      # Latencia p95 por plataforma (segundos). SLO <= 2 s | SLA <= 3 s
+      - record: servicio:latencia_p95:seconds_rate5m
+        expr: |
+          histogram_quantile(0.95,
+            sum by (servicio, le) (rate(http_request_duration_seconds_bucket[5m])))
+
+      # Latencia p95 hacia cada dependencia (BD via plataformas, gateway externo)
+      - record: destino:dependencia_p95:seconds_rate5m
+        expr: |
+          histogram_quantile(0.95,
+            sum by (destino, le) (rate(dependencia_request_duration_seconds_bucket[5m])))
+
+      # Exito de negocio de Agenda = confirmados en BD / solicitados (%)
+      # SLO >= 99 %  |  SLA >= 98 %
+      - record: negocio:agenda_exito:ratio_rate5m
+        expr: |
+          100 * sum(rate(agendamientos_confirmados_total[5m]))
+          / sum(rate(agendamientos_solicitados_total[5m]))
+
+      # Oportunidades vinculadas a un cliente / creadas (%)
+      - record: negocio:crm_vinculacion:ratio_rate5m
+        expr: |
+          100 * sum(rate(oportunidades_vinculadas_total[5m]))
+          / sum(rate(oportunidades_creadas_total[5m]))
+
+      # Pagos fallidos (rechazado + error) / total (%). Normal: 4 %
+      - record: negocio:pagos_fallidos:ratio_rate5m
+        expr: |
+          100 * sum(rate(pagos_total{resultado=~"rechazado|error"}[5m]))
+          / sum(rate(pagos_total[5m]))
+
+  # ---------------------------------------------------------------------------
+  # Perdidas en CLP por minuto - parametros economicos, seccion 4.2
+  #   Agendamiento no guardado  = 1.332.000 x 0,21 = CLP 279.720
+  #   Oportunidad sin cliente   = 1.332.000 x 0,14 = CLP 186.480
+  #   Reserva no pagada         = 1.332.000 x 0,85 = CLP 1.132.200
+  #   Pagos: solo cuenta el exceso sobre el 4 % normal, y solo el 22 % abandona
+  # ---------------------------------------------------------------------------
+  - name: andys-perdidas
+    interval: 15s
+    rules:
+      - record: negocio:perdida_agenda_clp:por_minuto
+        expr: |
+          clamp_min(
+            sum(rate(agendamientos_solicitados_total[1m]))
+            - sum(rate(agendamientos_confirmados_total[1m])), 0) * 60 * 279720
+
+      - record: negocio:perdida_crm_clp:por_minuto
+        expr: |
+          clamp_min(
+            sum(rate(oportunidades_creadas_total[1m]))
+            - sum(rate(oportunidades_vinculadas_total[1m])), 0) * 60 * 186480
+
+      - record: negocio:perdida_pagos_clp:por_minuto
+        expr: |
+          clamp_min(
+            sum(rate(pagos_total{resultado=~"rechazado|error"}[1m]))
+            - 0.04 * sum(rate(pagos_total[1m])), 0) * 60 * 0.22 * 1132200
+
+      - record: negocio:perdida_total_clp:por_minuto
+        expr: |
+          negocio:perdida_agenda_clp:por_minuto
+          + negocio:perdida_crm_clp:por_minuto
+          + negocio:perdida_pagos_clp:por_minuto

@@ -1,0 +1,84 @@
+# =============================================================================
+# Stack de observabilidad Open Source para Andys Motors (EFT ADY1103)
+# -----------------------------------------------------------------------------
+# Corre en la MISMA instancia EC2 (t3.medium) que el entorno del caso (demo/).
+#
+# Decision de red: network_mode: host
+#   Las seis plataformas publican sus puertos en el host (8081-8086) y HAProxy
+#   publica 8404. Con network_mode: host, "localhost" dentro de Prometheus es la
+#   propia instancia EC2, asi que los targets son localhost:<puerto>, igual que
+#   en el README del docente. Alternativas descartadas:
+#     - Conectar Prometheus a la red "demo_andys": depende del nombre del
+#       proyecto de Compose y node_exporter igual necesita ver el host.
+#     - Usar la IP privada: cambia si se recrea la instancia.
+#
+# Uso:
+#   cd ~/eft-andysmotors/monitoreo
+#   docker compose up -d
+#   docker compose ps
+# =============================================================================
+
+services:
+
+  # ---------------------------------------------------------------------------
+  # Prometheus: recolecta (scrape) las metricas y las guarda en su TSDB local.
+  # ---------------------------------------------------------------------------
+  prometheus:
+    image: prom/prometheus:v2.54.1          # version fija: reproducible
+    container_name: andys-prometheus
+    restart: unless-stopped
+    network_mode: host                       # ve localhost:8081..8086, 8404 y 9100
+    user: "0"                                # evita problemas de permisos en el volumen
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      # Rotacion de datos (IL 2.1): se borra lo que tenga mas de 15 dias o
+      # cuando la TSDB supere 2 GB, lo que ocurra primero. Evita llenar el
+      # disco de 20 GiB de la instancia.
+      - --storage.tsdb.retention.time=15d
+      - --storage.tsdb.retention.size=2GB
+      # Permite recargar la configuracion sin reiniciar:
+      #   curl -X POST http://localhost:9090/-/reload
+      - --web.enable-lifecycle
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/reglas:/etc/prometheus/reglas:ro
+      - datos_prometheus:/prometheus
+
+  # ---------------------------------------------------------------------------
+  # node_exporter: metricas del SISTEMA OPERATIVO de la EC2 (CPU, RAM, disco, red).
+  # ---------------------------------------------------------------------------
+  node-exporter:
+    image: prom/node-exporter:v1.8.2
+    container_name: andys-node-exporter
+    restart: unless-stopped
+    network_mode: host                       # expone :9100 en la instancia
+    pid: host                                # ve los procesos del host
+    command:
+      - --path.rootfs=/host                  # lee /proc y /sys del host, no del contenedor
+    volumes:
+      - /:/host:ro,rslave
+
+  # ---------------------------------------------------------------------------
+  # Grafana: visualizacion. Datasource y dashboards se cargan solos
+  # (provisioning), asi el repositorio basta para reconstruir todo.
+  # ---------------------------------------------------------------------------
+  grafana:
+    image: grafana/grafana:11.2.0
+    container_name: andys-grafana
+    restart: unless-stopped
+    network_mode: host                       # :3000 en la instancia
+    environment:
+      # Cambia la clave al primer ingreso. No se sube ninguna credencial real.
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_DEFAULT_THEME: dark
+      GF_DATE_FORMATS_DEFAULT_TIMEZONE: America/Santiago
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - datos_grafana:/var/lib/grafana
+
+volumes:
+  datos_prometheus:
+  datos_grafana:

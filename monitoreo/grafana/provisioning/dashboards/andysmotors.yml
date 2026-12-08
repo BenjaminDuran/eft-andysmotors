@@ -1,0 +1,11 @@
+# Carga los dashboards JSON de /var/lib/grafana/dashboards en la carpeta
+# "Andys Motors" de Grafana. Editables desde la UI para ajustar en vivo.
+apiVersion: 1
+providers:
+  - name: andysmotors
+    folder: Andys Motors
+    type: file
+    allowUiUpdates: true
+    updateIntervalSeconds: 30
+    options:
+      path: /var/lib/grafana/dashboards

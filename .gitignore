@@ -1,0 +1,9 @@
+# Nunca subir credenciales ni llaves
+.env
+*.pem
+*.key
+credentials
+# Archivos temporales
+*.tmp
+.DS_Store
+Thumbs.db

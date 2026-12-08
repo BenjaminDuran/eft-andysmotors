@@ -1,0 +1,83 @@
+# =============================================================================
+# prometheus.yml - Andys Motors (EFT ADY1103)
+# -----------------------------------------------------------------------------
+# Que recolecta:
+#   - Las 6 plataformas del caso (metricas RED + metricas de NEGOCIO).
+#   - HAProxy (vista del balanceador).
+#   - node_exporter (CPU, memoria, disco y red de la instancia EC2).
+#   - El propio Prometheus (salud del monitoreo).
+#
+# Prometheus corre con network_mode: host, por eso los targets son localhost.
+# Verificar en http://<IP>:9090/targets que todos esten UP antes de simular.
+# =============================================================================
+
+global:
+  # Cada cuanto se consultan los /metrics. 15 s da resolucion suficiente para
+  # una simulacion de ~62 min sin cargar la instancia.
+  scrape_interval: 15s
+  # Cada cuanto se evaluan las reglas de grabacion (reglas/*.yml).
+  evaluation_interval: 15s
+  # Tiempo maximo de espera por target. Debe ser menor que scrape_interval.
+  scrape_timeout: 10s
+  # Etiquetas que se agregan a TODAS las series. Sirven para distinguir el
+  # origen si mas adelante se federa o se envia a un almacenamiento remoto.
+  external_labels:
+    empresa: andysmotors
+    ambiente: lab
+    caso: inc-2026-1114
+
+# Reglas de grabacion: precalculan consultas costosas (perdidas en CLP,
+# tasas de exito) para que los dashboards respondan rapido.
+rule_files:
+  - /etc/prometheus/reglas/*.yml
+
+scrape_configs:
+
+  # ---------------------------------------------------------------------------
+  # Plataformas de Andys Motors.
+  # Un solo job con varias targets; la etiqueta "plataforma" las distingue y
+  # "capa" agrupa las que dan la cara al cliente vs. las internas.
+  # Nota: las aplicaciones ya agregan la etiqueta "servicio" a cada metrica,
+  # que es la que usan las consultas PromQL.
+  # ---------------------------------------------------------------------------
+  - job_name: andys-plataformas
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["localhost:8081"]
+        labels: { plataforma: web, capa: publica }
+      - targets: ["localhost:8082"]
+        labels: { plataforma: stock, capa: interna }
+      - targets: ["localhost:8083"]
+        labels: { plataforma: agenda, capa: interna }       # agendamientos solicitados vs confirmados
+      - targets: ["localhost:8084"]
+        labels: { plataforma: crm, capa: interna }          # oportunidades creadas vs vinculadas
+      - targets: ["localhost:8085"]
+        labels: { plataforma: pagos, capa: caja }           # pagos por resultado y monto
+      - targets: ["localhost:8086"]
+        labels: { plataforma: gateway, capa: externa }      # simula al proveedor externo de pagos
+
+  # ---------------------------------------------------------------------------
+  # HAProxy: expone su exporter nativo en :8404/metrics (ver borde/haproxy.cfg).
+  # Muestra el estado de los backends: fue "verde" durante todo el incidente,
+  # justamente lo que el post-mortem critica.
+  # ---------------------------------------------------------------------------
+  - job_name: haproxy
+    static_configs:
+      - targets: ["localhost:8404"]
+        labels: { plataforma: haproxy, capa: borde }
+
+  # ---------------------------------------------------------------------------
+  # node_exporter: metricas del sistema operativo de la EC2.
+  # ---------------------------------------------------------------------------
+  - job_name: node
+    static_configs:
+      - targets: ["localhost:9100"]
+        labels: { plataforma: ec2-andys-motors, capa: infraestructura }
+
+  # ---------------------------------------------------------------------------
+  # El propio Prometheus: si este target cae, el monitoreo esta ciego.
+  # ---------------------------------------------------------------------------
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+        labels: { plataforma: prometheus, capa: monitoreo }

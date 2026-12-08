@@ -1,0 +1,4 @@
+# Los scripts y configs se ejecutan en Linux: forzar saltos de linea LF
+*.sh   text eol=lf
+*.yml  text eol=lf
+*.json text eol=lf

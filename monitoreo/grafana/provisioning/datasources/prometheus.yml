@@ -1,0 +1,12 @@
+# Datasource de Grafana cargado automaticamente al iniciar (provisioning).
+# El uid fijo "prometheus" es el que referencian los dashboards JSON.
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://localhost:9090      # Grafana y Prometheus comparten la red del host
+    isDefault: true
+    jsonData:
+      timeInterval: 15s             # igual al scrape_interval: evita huecos en rate()
