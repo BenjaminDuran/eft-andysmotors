@@ -1,7 +1,9 @@
 # Taxonomía de etiquetado FinOps (AC-6)
 
-Todas las claves usan PascalCase y los valores minúsculas sin espacios, para que Cost Explorer
-las agrupe sin duplicados (`Lab` y `lab` serían dos valores distintos).
+Las claves usan PascalCase y los valores no llevan espacios (se usan guiones). Cada valor se
+escribe siempre igual, con las mismas mayúsculas, porque Cost Explorer distingue mayúsculas de
+minúsculas (`Lab` y `lab` serían dos valores distintos): por ejemplo, siempre `AndysMotors`,
+`TI-Observabilidad` y `lab`.
 
 | Clave | Valor | Para qué sirve |
 |---|---|---|
@@ -12,7 +14,7 @@ las agrupe sin duplicados (`Lab` y `lab` serían dos valores distintos).
 | `Criticidad` | `alta` | Prioridad ante incidentes y recortes |
 | `Componente` | `computo`, `logs`, `notificaciones`, `alarmas`, `dashboards` | Desglose del costo dentro del proyecto |
 | `Origen` | `EFT-ADY1103` | Trazabilidad de quién creó el recurso |
-| `Name` | `andys-motors-eft` | Nombre visible en la consola (solo EC2) |
+| `Name` | `andys-motors-eft` | Nombre visible en la consola. Se aplica a la instancia, su volumen EBS y su grupo de seguridad (los tres reciben las mismas etiquetas en un solo `create-tags`) |
 
 ## Recursos etiquetados
 
@@ -24,9 +26,13 @@ las agrupe sin duplicados (`Lab` y `lab` serían dos valores distintos).
 | Log Group `/andysmotors/plataformas` | `logs` | `aws logs tag-resource` (script) |
 | Tópico SNS `andysmotors-soporte-alertas` | `notificaciones` | `--tags` en `create-topic` |
 | 3 alarmas `AndysMotors-*` | `alarmas` | `--tags` en `put-metric-alarm` |
-| Dashboard unificado | `dashboards` | `aws cloudwatch tag-resource` (si el lab lo permite) |
+| Dashboard unificado | `dashboards` | `aws cloudwatch tag-resource` (script). No aparece en Tag Editor; verificado con `list-tags-for-resource` (`evidencias/finops/tags-dashboard-cloudwatch.png`) |
 
 ## Activar las etiquetas para costos
+
+> **Limitación en esta entrega:** la infraestructura del Learner Lab ya fue eliminada, así que no
+> quedó una captura de la pantalla de *Cost allocation tags*. La aplicación de las etiquetas está
+> acreditada con Resource Groups y con la CLI (ver README §4.4).
 
 Billing and Cost Management > **Cost allocation tags** > seleccionar `Proyecto`, `CentroCosto`
 y `Componente` > **Activate**. En el Learner Lab esta pantalla puede estar bloqueada: si es así,

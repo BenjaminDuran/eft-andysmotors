@@ -116,8 +116,11 @@ echo "   >>> REVISA $CORREO Y CONFIRMA LA SUSCRIPCION (Confirm subscription) <<<
 # =============================================================================
 echo "== 4. Alarmas"
 # 4.1 CRITICA - Agendamientos descartados. En operacion normal el valor es 0:
-#     cualquier descarte es un agendamiento confirmado que no existe. Con >= 3
-#     en 1 minuto ya se supera el 1 % de error que permite el SLO de 99 %.
+#     cualquier descarte es un agendamiento confirmado que no existe. Es una
+#     senal operativa, no el SLO: con menos de 300 solicitudes por minuto, >= 3
+#     descartes en 1 minuto ya superan el 1 % de error que permite el SLO de 99 %
+#     (en la simulacion hubo ~60 solicitudes/min). Con el volumen real del caso
+#     (~1,75/min) conviene bajar a >= 1 descarte en 5 minutos.
 aws cloudwatch put-metric-alarm \
   --alarm-name "AndysMotors-Agenda-AgendamientosDescartados-CRITICA" \
   --alarm-description "AC-5. Agenda confirma visitas que no guarda (SLO exito >= 99%). Revisar version desplegada de Agenda y hacer rollback." \

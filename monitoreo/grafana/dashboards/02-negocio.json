@@ -13,7 +13,7 @@
   "editable": true,
   "refresh": "10s",
   "time": {
-    "from": "now-1h",
+    "from": "now-90m",
     "to": "now"
   },
   "timepicker": {
@@ -182,7 +182,7 @@
       "id": 4,
       "type": "stat",
       "title": "Pagos fallidos (%)",
-      "description": "Porcentaje de pagos rechazados o con error. Lo normal es 4 %; sobre 10 % se considera crítico.",
+      "description": "(Rechazados + errores) ÷ total de pagos, ventana de 5 min. Línea base: el post-mortem (§4.3) considera esperable que falle el 4 % del total de pagos. Amarillo en 6 % (1,5 veces lo normal) y rojo en 10 % (2,5 veces). No es la misma condición que la alarma de CloudWatch, que mide solo rechazos 402 en 2 de 3 periodos de 1 min.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -200,7 +200,7 @@
             "uid": "prometheus"
           },
           "expr": "negocio:pagos_fallidos:ratio_rate5m",
-          "legendFormat": "",
+          "legendFormat": "Pagos fallidos",
           "refId": "A"
         }
       ],

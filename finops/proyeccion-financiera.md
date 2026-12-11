@@ -1,30 +1,30 @@
 # Proyección financiera: costo de la observabilidad vs. pérdidas del INC-2026-1114
 
-> Precios de referencia on-demand en `us-east-1` (región del Learner Lab). **Antes de entregar,
-> valida cada línea en [AWS Pricing Calculator](https://calculator.aws/) y reemplaza el enlace
-> de la estimación guardada aquí:** `<enlace a tu estimación>`.
-> Tipo de cambio del post-mortem: 1 USD = CLP 950.
+> Estimación hecha en **AWS Pricing Calculator** (región `us-east-1`, la del Learner Lab), el
+> 08-12-2026. Tipo de cambio del post-mortem: 1 USD = CLP 950.
+> Estimación compartida: [https://calculator.aws/#/estimate?id=af766cce5a9b415147c435df5c8156ac48170b54](https://calculator.aws/#/estimate?id=af766cce5a9b415147c435df5c8156ac48170b54)
+>
+> ![Resumen en AWS Pricing Calculator](../evidencias/finops/pricing-calculator-resumen.jpg)
 
 ## 1. Costo mensual del entorno de observabilidad (escenario producción)
 
 Supuesto: en producción el stack Prometheus + Grafana corre en una instancia **dedicada**
 (separada de las plataformas, para que una falla de la aplicación no ciegue el monitoreo).
 
-| Componente | Cálculo | USD/mes |
+| Servicio | Configuración en la calculadora | USD/mes |
 |---|---|---:|
-| EC2 t3.medium (Prometheus, Grafana, node_exporter) | 730 h × 0,0416 | 30,37 |
-| EBS gp3 20 GiB (TSDB con retención de 15 días / 2 GB) | 20 × 0,08 | 1,60 |
-| CloudWatch Logs: ingesta | 5 GB × 0,50 | 2,50 |
-| CloudWatch Logs: almacenamiento (retención 30 días) | 5 GB × 0,03 | 0,15 |
-| Métricas personalizadas (6 filtros métricos + 2 del agente) | 8 × 0,30 | 2,40 |
-| Alarmas estándar | 3 × 0,10 | 0,30 |
-| Dashboard de CloudWatch | 1 (los 3 primeros son gratis) | 0,00 |
-| Consultas Logs Insights | 10 GB escaneados × 0,005 | 0,05 |
-| Notificaciones SNS por correo | primeras 1.000 gratis | 0,00 |
-| **Subtotal** | | **37,37** |
-| Contingencia 10 % (crecimiento de logs, transferencia) | | 3,74 |
-| **Total mensual** | | **USD 41,10 ≈ CLP 39.045** |
-| **Total anual** | | **USD 493,26 ≈ CLP 468.540** |
+| Amazon EC2 | 1 × t3.medium Linux, On-Demand, 100 % de uso (730 h × 0,0416) + EBS gp3 20 GB | 31,97 |
+| Amazon CloudWatch | 8 métricas (6 filtros + 2 del agente), 5 GB de logs ingeridos con retención de 1 mes, 10 GB escaneados por Logs Insights, 1 dashboard (capa gratuita), 4 métricas en alarmas estándar (agenda, CRM y 2 de la alarma de pagos con metric math) | 5,37 |
+| Amazon SNS | 100 publicaciones y 100 correos al mes (dentro de la capa gratuita) | 0,00 |
+| **Total calculadora** | | **37,34** |
+| Contingencia 10 % (crecimiento de logs, transferencia) | | 3,73 |
+| **Total mensual** | | **USD 41,07 ≈ CLP 39.017** |
+| **Total anual** | | **USD 492,84 ≈ CLP 468.198** |
+
+El dashboard de Costos y Pérdidas que se entrega ya usa estas cifras (CLP 39.017 al mes y
+CLP 468.198 al año). Las capturas y GIF de la simulación muestran la estimación preliminar
+(USD 41,10 ≈ CLP 39.045 al mes), que se ve igual en pantalla ($39K); la diferencia es menor
+al 0,1 %.
 
 ## 2. Pérdida del incidente sin observabilidad (post-mortem §4.3)
 
@@ -37,31 +37,50 @@ Supuesto: en producción el stack Prometheus + Grafana corre en una instancia **
 
 ## 3. Pérdida proyectada con la observabilidad implementada
 
-Supuesto conservador: cada falla dura como máximo **45 minutos** = detección por alarma
-(≤ 5 min, medida con la bitácora) + reconocimiento (15 min, el MTTA del post-mortem) +
-mitigación (25 min). Las pérdidas se escalan proporcionalmente al tiempo de exposición.
+**Método.** Cada componente parte de su monto **neto** del post-mortem (§4.3, que ya descuenta
+recuperaciones y la tasa normal de rechazo) y se escala linealmente según los minutos que la
+falla queda expuesta antes de mitigarse, sobre la ventana histórica de esa falla:
 
-| Concepto | Sin observabilidad | Con observabilidad (45 min por falla) | Cálculo |
+| Componente | Base neta (post-mortem) | Ventana histórica | Fórmula |
 |---|---:|---:|---|
-| Agenda | 76.083.840 | 12.315.729 | 486 × 45/278 = 78,7 perdidos; 56 % sin recuperar = 44,0 × 279.720 |
-| CRM | 12.121.200 | 3.773.326 | 163 × 45/145 = 50,6 huérfanas; 40 % sin recontacto × 186.480 |
-| Pagos | 53.213.400 | 14.966.269 | 53.213.400 × 45/160 |
-| Costos operativos | 13.425.000 | 2.173.112 | 13.425.000 × 45/278 |
-| **Total** | **154.843.440** | **33.228.436** | |
-| **Pérdida evitada por incidente** | | **CLP 121.615.004** | **−78,5 %** |
+| Agenda | 76.083.840 | 278 min (10:12-14:50) | 76.083.840 × D / 278 |
+| CRM | 12.121.200 | 145 min (12:10-14:35) | 12.121.200 × D / 145 |
+| Pagos | 53.213.400 | 160 min (11:40-14:20) | 53.213.400 × D / 160 |
+| Recontacto + compensaciones | 12.600.000 | 278 min (dependen de los agendamientos perdidos) | 12.600.000 × D / 278 |
+| Sala de crisis | 825.000 | — | Fijo: se asume que igual se convoca |
+
+**D = minutos de exposición por falla.** Lo medido es solo la detección: entre 1 min 30 s y
+2 min 39 s en la simulación (README §4.3). El tiempo de respuesta y mitigación es un
+**supuesto**, por eso se presentan tres escenarios:
+
+| Concepto (CLP) | Sin observabilidad | D = 45 min | D = 60 min | D = 90 min |
+|---|---:|---:|---:|---:|
+| Agenda | 76.083.840 | 12.315.729 | 16.420.973 | 24.631.459 |
+| CRM | 12.121.200 | 3.761.752 | 5.015.669 | 7.523.503 |
+| Pagos | 53.213.400 | 14.966.269 | 19.955.025 | 29.932.538 |
+| Recontacto + compensaciones | 12.600.000 | 2.039.568 | 2.719.424 | 4.079.137 |
+| Sala de crisis | 825.000 | 825.000 | 825.000 | 825.000 |
+| **Total** | **154.843.440** | **33.908.318** | **44.936.091** | **66.991.637** |
+| **Pérdida evitada** | | **120.935.122 (−78,1 %)** | **109.907.349 (−71,0 %)** | **87.851.803 (−56,7 %)** |
+
+Límites del modelo: supone pérdida uniforme durante la ventana (la tarde tuvo más tráfico que
+la mañana) y no incluye el daño reputacional (38 reseñas de una estrella en 48 horas).
 
 ## 4. Relación costo-beneficio
 
-| Indicador | Valor |
-|---|---:|
-| Costo anual de la observabilidad | CLP 468.540 |
-| Pérdida evitada en **un** incidente como el del 14-nov | CLP 121.615.004 |
-| **Retorno (pérdida evitada ÷ costo anual)** | **≈ 260 veces** |
-| **Punto de equilibrio** | **0,84 minutos** de incidente pagan un año completo de observabilidad |
+| Indicador | D = 45 min | D = 60 min | D = 90 min |
+|---|---:|---:|---:|
+| Costo anual de la observabilidad | CLP 468.198 | CLP 468.198 | CLP 468.198 |
+| Pérdida evitada en **un** incidente como el del 14-nov | CLP 120.935.122 | CLP 109.907.349 | CLP 87.851.803 |
+| **Retorno (pérdida evitada ÷ costo anual)** | **≈ 258 veces** | **≈ 235 veces** | **≈ 188 veces** |
 
-**Mensaje para la gerencia:** la observabilidad cuesta menos de CLP 40.000 al mes. Cada minuto
-de un incidente como el del 14 de noviembre cuesta cerca de CLP 557.000. Con detección en
-minutos y no en horas, un solo incidente evitado paga más de 200 años de la plataforma.
+**Equivalencia de costo:** el costo anual (CLP 468.198) equivale a **0,84 minutos** del impacto
+promedio del incidente histórico (CLP 154.843.440 / 278 min ≈ CLP 557.000 por minuto). Es una
+equivalencia sobre la pérdida bruta promedio, no una medición.
+
+**Mensaje para la gerencia:** la observabilidad cuesta unos CLP 39.000 al mes. Incluso en el
+escenario más pesimista (90 minutos por falla), evitar un solo incidente como el del 14 de
+noviembre ahorra cerca de CLP 88 millones, casi 190 veces su costo anual.
 
 ## 5. Optimizaciones FinOps aplicadas
 

@@ -18,10 +18,18 @@ groups:
     rules:
       # Disponibilidad tecnica por plataforma = respuestas no-5xx / totales (%)
       # SLO >= 99,5 %  |  SLA >= 99,0 %
+      # El "or ... * 0" agrega un 0 de errores para las plataformas que tienen
+      # trafico pero nunca respondieron 5xx (su serie de errores no existe); sin
+      # el respaldo, esas plataformas desaparecerian del resultado en vez de
+      # mostrarse con 100 %. Es la misma expresion que la consulta Q3 validada.
       - record: servicio:disponibilidad:ratio_rate5m
         expr: |
           100 * (1 - (
-            sum by (servicio) (rate(http_requests_total{status_code=~"5.."}[5m]))
+            (
+              sum by (servicio) (rate(http_requests_total{status_code=~"5.."}[5m]))
+              or
+              sum by (servicio) (rate(http_requests_total[5m])) * 0
+            )
             /
             sum by (servicio) (rate(http_requests_total[5m]))
           ))
@@ -51,7 +59,10 @@ groups:
           100 * sum(rate(oportunidades_vinculadas_total[5m]))
           / sum(rate(oportunidades_creadas_total[5m]))
 
-      # Pagos fallidos (rechazado + error) / total (%). Normal: 4 %
+      # Pagos fallidos (rechazado + error) / total (%), ventana de 5 min.
+      # Linea base: el post-mortem (4.3) considera esperable que falle el 4 % del
+      # total de pagos ("229 fallidos - 16 esperables (4 %)"), sumando rechazos y
+      # errores. Semaforo en Grafana: amarillo >= 6 %, rojo >= 10 %.
       - record: negocio:pagos_fallidos:ratio_rate5m
         expr: |
           100 * sum(rate(pagos_total{resultado=~"rechazado|error"}[5m]))

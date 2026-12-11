@@ -13,7 +13,7 @@
   "editable": true,
   "refresh": "10s",
   "time": {
-    "from": "now-1h",
+    "from": "now-90m",
     "to": "now"
   },
   "timepicker": {
@@ -116,7 +116,7 @@
       "id": 3,
       "type": "stat",
       "title": "Pérdida acumulada (período visible, CLP)",
-      "description": "Suma de las pérdidas de agenda, CRM y pagos en el rango de tiempo del dashboard.",
+      "description": "Exposición bruta simulada: suma de las pérdidas de agenda, CRM y pagos en el rango visible, sin descontar recuperaciones. Amarillo: ya supera el costo anual de la observabilidad. Rojo: supera CLP 5 millones (≈ 9 minutos del impacto promedio histórico).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -155,11 +155,11 @@
               },
               {
                 "color": "yellow",
-                "value": 1000000
+                "value": 468198
               },
               {
                 "color": "red",
-                "value": 468540
+                "value": 5000000
               }
             ]
           },
@@ -186,7 +186,7 @@
       "id": 4,
       "type": "stat",
       "title": "Costo mensual de la observabilidad (CLP)",
-      "description": "Estimación AWS Pricing Calculator: USD 41.1/mes × CLP 950 (EC2 de monitoreo, CloudWatch Logs, métricas, alarmas, SNS).",
+      "description": "AWS Pricing Calculator (USD 37,34) + 10 % de contingencia = USD 41.07/mes × CLP 950 (EC2 de monitoreo, CloudWatch Logs, métricas, alarmas, SNS).",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -203,7 +203,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "vector(39045)",
+          "expr": "vector(39017)",
           "legendFormat": "Costo mensual",
           "refId": "A",
           "instant": true,
@@ -454,7 +454,7 @@
       "id": 9,
       "type": "stat",
       "title": "Minutos de incidente que pagan 1 año de observabilidad",
-      "description": "Costo anual de la observabilidad ÷ pérdida por minuto del post-mortem (CLP 154.843.440 / 278 min ≈ CLP 557.000/min).",
+      "description": "Equivalencia de costo: costo anual de la observabilidad ÷ impacto promedio por minuto del incidente histórico (CLP 154.843.440 / 278 min ≈ CLP 557.000/min). No es una medición.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -471,7 +471,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "vector(468540 / (154843440 / 278))",
+          "expr": "vector(468198 / (154843440 / 278))",
           "legendFormat": "Minutos",
           "refId": "A",
           "instant": true,
@@ -533,7 +533,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "vector(468540)",
+          "expr": "vector(468198)",
           "legendFormat": "Observabilidad (1 año)",
           "refId": "A",
           "instant": true,
